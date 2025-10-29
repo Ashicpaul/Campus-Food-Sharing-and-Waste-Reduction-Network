@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Donor Page - FoodShare</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <nav>
+            <a href="index.html" class="logo">WASTE FOOD MANAGEMENT SYSTEM</a>
+            <div class="nav-buttons">
+                <a href="donor.html" class="nav-button">Donor</a>
+                <a href="receiver.html" class="nav-button">Receiver</a>
+                <a href="register.html" class="nav-button">Register</a>
+            </div>
+        </nav>
+    </header>
+
+    <main class="donor-page">
+        <div id="donor-login-section">
+            <h2>Donor Login</h2>
+            <form class="login-form" id="donorLoginForm">
+                <div class="form-group">
+                    <label for="donor-username">Username:</label>
+                    <input type="text" id="donor-username" name="username" required>
+                </div>
+                <div class="form-group">
+                    <label for="donor-password">Password:</label>
+                    <input type="password" id="donor-password" name="password" required>
+                </div>
+                <button type="submit" class="submit-button">Login</button>
+            </form>
+            <p id="donor-login-message" style="color: red; text-align: center; display: none;"></p>
+        </div>
+
+        <div id="donor-content" style="display: none;">
+            <hr>
+            <h2>Donate Food</h2>
+            <form class="food-donation-form" id="foodDonationForm">
+                <div class="form-group">
+                    <label for="food-name">Food Name:</label>
+                    <input type="text" id="food-name" name="foodName" required>
+                </div>
+                <!-- Image upload removed: images are not stored in this version -->
+                <div class="form-group">
+                    <label for="location">Location:</label>
+                    <input type="text" id="location" name="location" required>
+                </div>
+                <div class="form-group">
+                    <label for="price">Price ():</label>
+                    <input type="number" id="price" name="price" min="0" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label for="quantity">Quantity:</label>
+                    <input type="text" id="quantity" name="quantity" required>
+                </div>
+                <div class="form-group">
+                    <label for="short-description">Short Description:</label>
+                    <textarea id="short-description" name="shortDescription" rows="4" required></textarea>
+                </div>
+                <button type="submit" class="submit-button">Submit Donation</button>
+            </form>
+
+            <hr>
+
+            <h2>Your Active Donations</h2>
+            <div class="food-listings" id="donorFoodListings">
+                <!-- Donations will be loaded here dynamically -->
+                <p>Loading donations...</p>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <p>&copy; 2023 FoodShare. All rights reserved.</p>
+    </footer>
+
+    <script>
+        const BACKEND_URL = 'http://localhost:3000'; // Ensure this matches your backend's port
+        let currentDonorId = null;
+
+        document.getElementById('donorLoginForm').addEventListener('submit', async function(event) {
+            event.preventDefault();
+
+            const username = document.getElementById('donor-username').value;
+            const password = document.getElementById('donor-password').value;
+            const loginMessage = document.getElementById('donor-login-message');
+
+            try {
+                const response = await fetch(`${BACKEND_URL}/api/donor/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await response.json();
+
+                if (response.ok && data.success) { // Check response.ok for 2xx status codes
+                    currentDonorId = data.userId;
+                    document.getElementById('donor-login-section').style.display = 'none';
+                    document.getElementById('donor-content').style.display = 'block';
+                    loginMessage.style.display = 'none';
+                    alert('Welcome, Donor!');
+                    fetchDonorDonations(); // Load donations after successful login
+                } else {
+                    loginMessage.textContent = data.message || 'Login failed.';
+                    loginMessage.style.display = 'block';
+                }
+            } catch (error) {
+                console.error('Login error:', error);
+                loginMessage.textContent = 'An error occurred during login. Please try again.';
+                loginMessage.style.display = 'block';
+            }
+        });
+
+        document.getElementById('foodDonationForm').addEventListener('submit', async function(event) {
+            event.preventDefault();
+
+            if (!currentDonorId) {
+                alert('Please login first to post a donation.');
+                return;
+            }
+
+            const foodName = document.getElementById('food-name').value;
+            const location = document.getElementById('location').value;
+            const quantity = document.getElementById('quantity').value;
+            const shortDescription = document.getElementById('short-description').value;
+            const fileInput = document.getElementById('food-image');
+
+            try {
+                const formData = new FormData();
+                formData.append('foodName', foodName);
+                formData.append('location', location);
+                formData.append('quantity', quantity);
+                formData.append('shortDescription', shortDescription);
+                const price = document.getElementById('price').value;
+                formData.append('price', price);
+
+                const response = await fetch(`${BACKEND_URL}/api/donor/${currentDonorId}/donate`, {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    alert('Your food donation has been submitted!');
+                    this.reset(); // Clear the form
+                    fetchDonorDonations(); // Refresh the list of donations
+                } else {
+                    alert('Failed to submit donation: ' + (data.message || 'Unknown error.'));
+                }
+            } catch (error) {
+                console.error('Donation submission error:', error);
+                alert('An error occurred during donation submission.');
+            }
+        });
+
+        async function fetchDonorDonations() {
+            if (!currentDonorId) return;
+
+            const donorFoodListings = document.getElementById('donorFoodListings');
+            donorFoodListings.innerHTML = '<p>Loading your active donations...</p>';
+
+            try {
+                const response = await fetch(`${BACKEND_URL}/api/donor/${currentDonorId}/donations`);
+                const data = await response.json();
+
+                donorFoodListings.innerHTML = ''; // Clear loading message
+
+                if (response.ok && data.success && data.donations.length > 0) {
+                    data.donations.forEach(food => {
+                        const newFoodCard = `
+                            <div class="food-card">
+                    <h3>${food.foodName}</h3>
+                        <p>Price: ${food.price != null ? food.price : 'N/A'}</p>
+                        <p>Location: ${food.location}</p>
+                        <p>Quantity: ${food.quantity}</p>
+                        <p>Posted: ${food.postedTime}</p>
+                        <p class="status">Status: ${food.status === 'available' ? 'Awaiting Receiver' : 'Claimed'}</p>
+                            </div>
+                        `;
+                        donorFoodListings.insertAdjacentHTML('beforeend', newFoodCard);
+                    });
+                } else {
+                    donorFoodListings.innerHTML = '<p>No active donations found.</p>';
+                }
+            } catch (error) {
+                console.error('Error fetching donor donations:', error);
+                donorFoodListings.innerHTML = '<p style="color: red;">Failed to load your donations.</p>';
+            }
+        }
+    </script>
+</body>
+</html>

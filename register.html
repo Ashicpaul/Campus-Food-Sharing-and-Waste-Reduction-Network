@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register </title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <nav>
+            <a href="index.html" class="logo">WASTE FOOD MANAGEMENT SYSTEM</a>
+            <div class="nav-buttons">
+                <a href="donor.html" class="nav-button">Donor</a>
+                <a href="receiver.html" class="nav-button">Receiver</a>
+                <a href="register.html" class="nav-button">Register</a>
+            </div>
+        </nav>
+    </header>
+
+    <main class="register-page">
+        <h2>Register for FoodShare</h2>
+        <form class="registration-form" id="registerForm">
+            <div class="form-group">
+                <label for="reg-username">Username:</label>
+                <input type="text" id="reg-username" name="username" required>
+            </div>
+            <div class="form-group">
+                <label for="reg-email">Email:</label>
+                <input type="email" id="reg-email" name="email" required>
+            </div>
+            <div class="form-group">
+                <label for="reg-password">Password:</label>
+                <input type="password" id="reg-password" name="password" required>
+            </div>
+            <div class="form-group">
+                <label for="reg-confirm-password">Confirm Password:</label>
+                <input type="password" id="reg-confirm-password" name="confirmPassword" required>
+            </div>
+            <div class="form-group">
+                <label for="user-type">Register as:</label>
+                <select id="user-type" name="userType">
+                    <option value="donor">Donor</option>
+                    <option value="receiver">Receiver</option>
+                </select>
+            </div>
+            <button type="submit" class="submit-button">Register</button>
+            <p id="register-message" style="text-align:center; margin-top:15px;"></p>
+        </form>
+    </main>
+
+    <footer>
+        <p>&copy; 2023 FoodShare. All rights reserved.</p>
+    </footer>
+
+    <script>
+        const BACKEND_URL = 'http://localhost:3000';
+
+        document.getElementById('registerForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            
+            const username = document.getElementById('reg-username').value.trim();
+            const password = document.getElementById('reg-password').value.trim();
+            const confirmPassword = document.getElementById('reg-confirm-password').value.trim();
+            const userType = document.getElementById('user-type').value;
+            const msg = document.getElementById('register-message');
+
+            if (password !== confirmPassword) {
+                msg.style.color = 'red';
+                msg.textContent = 'Passwords do not match!';
+                return;
+            }
+
+            const endpoint = userType === 'donor' 
+                ? `${BACKEND_URL}/api/donor/register` 
+                : `${BACKEND_URL}/api/receiver/register`;
+
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    msg.style.color = 'green';
+                    msg.textContent = 'Registration successful! You can now log in.';
+                    document.getElementById('registerForm').reset();
+                } else {
+                    msg.style.color = 'red';
+                    msg.textContent = data.message || 'Registration failed.';
+                }
+            } catch (error) {
+                console.error('Registration error:', error);
+                msg.style.color = 'red';
+                msg.textContent = 'An error occurred while registering. Please try again.';
+            }
+        });
+    </script>
+</body>
+</html>
